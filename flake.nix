@@ -23,21 +23,29 @@
 	    ];
     };
     toolchain = pkgs.rust-bin.fromRustupToolchainFile ./toolchain.toml;
-  in {
+	in {
     devShells.${system}.default = pkgs.mkShell {
-      buildInputs = [
-      	pkgs.esp-idf-full
-      ];
+    	nativeBuildInputs = [
+      	toolchain
+			];
 
       packages = [
-      	toolchain
         pkgs.rust-analyzer-unwrapped
         pkgs.cargo-watch
        	pkgs.esp-generate
         pkgs.espflash
        	pkgs.probe-rs-tools
+        pkgs.usbutils
+        pkgs.glasgow
+        pkgs.espup
+        pkgs.esp-idf-full
+        pkgs.rustup
+        pkgs.libusb1
       ];
 
+      shellHook = ''
+	      . /Users/user/export-esp.sh
+      '';
       # RUST_SRC_PATH = "${toolchain}/lib/rustlib/src/rust/library";
     };
   };
