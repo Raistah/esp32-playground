@@ -20,6 +20,10 @@ panic-rtt-target = { version = "0.2.0", features = ["defmt"] }
 rtt-target       = { version = "0.6.2", features = ["defmt"] }
 esp-hal-smartled = { version = "0.17.0", features = ["esp32s3"] }
 smart-leds = "0.4.0"
+ds18b20 = "0.1.1"
+one-wire-bus = "0.1.1"
+embedded-hal = { version = "1.0.0", features = [] }
+onewire = "0.4.0"
 
 
 [profile.dev]

@@ -7,12 +7,15 @@
 )]
 #![deny(clippy::large_stack_frames)]
 
-use defmt::info;
+use defmt::{error, info};
 use esp_hal::clock::CpuClock;
+use esp_hal::delay::Delay;
+use esp_hal::gpio::{DriveMode, Flex, Level, OutputConfig};
 use esp_hal::main;
 use esp_hal::rmt::Rmt;
 use esp_hal::time::{Duration, Instant, Rate};
 use esp_hal_smartled::{SmartLedsAdapter, smart_led_buffer};
+use onewire::{DS18B20, DeviceSearch, OneWire};
 use panic_rtt_target as _;
 use smart_leds::colors::{BLUE, GREEN, RED};
 use smart_leds::{SmartLedsWrite, brightness};
@@ -38,18 +41,121 @@ fn main() -> ! {
         SmartLedsAdapter::new(rmt.channel0, peripherals.GPIO48, &mut led_buffer)
     };
 
-    let mut color = RED;
-    loop {
-        info!("Hello world!");
-        led.write(brightness([color].into_iter(), 10)).unwrap();
-        let delay_start = Instant::now();
-        while delay_start.elapsed() < Duration::from_millis(500) {}
-        if color == RED {
-            color = BLUE;
-        } else if color == BLUE {
-            color = GREEN;
-        } else if color == GREEN {
-            color = RED;
+    let mut delay = Delay::new();
+    let mut sens_pin = Flex::new(peripherals.GPIO4);
+    let output_config = OutputConfig::default().with_drive_mode(DriveMode::OpenDrain);
+    sens_pin.apply_output_config(&output_config);
+
+    // Enable both directions simultaneously
+    sens_pin.set_input_enable(true);
+    sens_pin.set_output_enable(true);
+
+    // Start with the line "released" (High via pull-up)
+    sens_pin.set_level(Level::High);
+
+    // let mut adapter_pin = OneWirePinAdapter(sens_pin);
+    let mut wire = OneWire::new(sens_pin, false);
+
+    let mut first_iteration = true;
+    'infinite: loop {
+        if !first_iteration {
+            wait(1000); // Prevent spam
+        } else {
+            first_iteration = false;
+        }
+
+        if wire
+            .reset(&mut delay)
+            .inspect_err(|err| error!("Failed to reset wire: {}", defmt::Debug2Format(err)))
+            .is_err()
+        {
+            continue 'infinite;
+        }
+
+        // Start searching for a sensor (we just care to get the first one)
+        let mut search = DeviceSearch::new();
+        let Ok(device) = wire
+            .search_next(&mut search, &mut delay)
+            .inspect_err(|err| {
+                error!(
+                    "Failed to search for temperature sensor: {}",
+                    defmt::Debug2Format(err)
+                )
+            })
+        else {
+            continue;
+        };
+        let Some(device) = device else {
+            info!("No temperature sensor found");
+            continue;
+        };
+
+        info!(
+            "Found temperature sensor: {:?}",
+            defmt::Debug2Format(&device)
+        );
+
+        // Construct the sensor driver
+        let Ok(sensor) = DS18B20::new(device).inspect_err(|err| {
+            error!(
+                "Failed to create temperature sensor: {}",
+                defmt::Debug2Format(err)
+            )
+        }) else {
+            continue;
+        };
+
+        'measure: loop {
+            // Start a measurement
+            let Ok(resolution) = sensor
+                .measure_temperature(&mut wire, &mut delay)
+                .inspect_err(|err| {
+                    error!(
+                        "Failed to start temperature measurement: {}",
+                        defmt::Debug2Format(err)
+                    )
+                })
+            else {
+                continue 'measure;
+            };
+
+            // After starting a measurement, we need to wait for the measurement to finish
+            // The time we need to wait, depends on the resolution (more resolution takes longer)
+            wait(resolution.time_ms() as u64);
+
+            // Retrieve the measured temperature from the sensor
+            let Ok(raw_temperature) =
+                sensor
+                    .read_temperature(&mut wire, &mut delay)
+                    .inspect_err(|err| {
+                        error!("Failed to read temperature: {}", defmt::Debug2Format(err))
+                    })
+            else {
+                continue 'measure;
+            };
+
+            // Process and log the temperature
+            let (integer, fraction) = onewire::ds18b20::split_temp(raw_temperature);
+            let temperature = (integer as f32) + (fraction as f32) / 10000.0;
+            info!("Current temperature: {}", temperature);
         }
     }
+
+    // let mut color = RED;
+    // loop {
+    //     info!("Hello world!");
+    // wait(500);
+    //     if color == RED {
+    //         color = BLUE;
+    //     } else if color == BLUE {
+    //         color = GREEN;
+    //     } else if color == GREEN {
+    //         color = RED;
+    //     }
+    // }
+}
+
+fn wait(millis: u64) {
+    let delay_start = Instant::now();
+    while delay_start.elapsed() < Duration::from_millis(millis) {}
 }

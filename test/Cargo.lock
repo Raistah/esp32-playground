@@ -213,6 +213,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ds18b20"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9cd37ace0416c30c2874cd67135508de493e34135c67878b01e13aba91b53ce"
+dependencies = [
+ "embedded-hal 0.2.7",
+ "one-wire-bus",
+]
+
+[[package]]
 name = "embassy-embedded-hal"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -873,6 +883,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "one-wire-bus"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9761e13074f8f916702c1a1dbe0eda3fb8478704db00493f5a5c27ed5847710"
+dependencies = [
+ "embedded-hal 0.2.7",
+]
+
+[[package]]
+name = "onewire"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "46326d0426636b36a753c6e795e2eeb431581f9663f90df7117a7842aad5b391"
+dependencies = [
+ "byteorder",
+ "embedded-hal 1.0.0",
+]
+
+[[package]]
 name = "panic-rtt-target"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1212,9 +1241,13 @@ version = "0.1.0"
 dependencies = [
  "critical-section",
  "defmt 1.0.1",
+ "ds18b20",
+ "embedded-hal 1.0.0",
  "esp-bootloader-esp-idf",
  "esp-hal",
  "esp-hal-smartled",
+ "one-wire-bus",
+ "onewire",
  "panic-rtt-target",
  "rtt-target",
  "smart-leds",
