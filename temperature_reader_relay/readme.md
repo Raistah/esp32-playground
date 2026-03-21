@@ -1,0 +1,1 @@
+This is simple project that currently reads data from ds18b20 senson and change led color, but in future i'll actualy toggle ssr relay. Main purpose of project is to create heating system for batteries.

@@ -6,6 +6,9 @@
     holding buffers for the duration of a data transfer."
 )]
 #![deny(clippy::large_stack_frames)]
+#![reexport_test_harness_main = "test_main"]
+#![feature(custom_test_frameworks)]
+#![test_runner(test_runner)]
 
 use defmt::{error, info};
 use esp_hal::clock::CpuClock;
@@ -40,6 +43,8 @@ fn main() -> ! {
         let rmt = Rmt::new(peripherals.RMT, Rate::from_mhz(80)).expect("Failed to initialize RMT0");
         SmartLedsAdapter::new(rmt.channel0, peripherals.GPIO48, &mut led_buffer)
     };
+    led.write(brightness([BLUE].into_iter(), 5)).unwrap();
+    let mut relay_state: bool = false;
 
     let mut delay = Delay::new();
     let mut sens_pin = Flex::new(peripherals.GPIO4);
@@ -137,25 +142,29 @@ fn main() -> ! {
             // Process and log the temperature
             let (integer, fraction) = onewire::ds18b20::split_temp(raw_temperature);
             let temperature = (integer as f32) + (fraction as f32) / 10000.0;
-            info!("Current temperature: {}", temperature);
+
+            info!(
+                "Current temperature: {}, relay state: {}",
+                temperature, relay_state
+            );
+            if temperature > 20.0 && relay_state == true {
+                info!("Turn off relay");
+                relay_state = false;
+                led.write(brightness([BLUE].into_iter(), 5)).unwrap();
+            } else if temperature < 15.0 && relay_state == false {
+                info!("Turn on relay");
+                relay_state = true;
+                led.write(brightness([RED].into_iter(), 5)).unwrap();
+            }
         }
     }
-
-    // let mut color = RED;
-    // loop {
-    //     info!("Hello world!");
-    // wait(500);
-    //     if color == RED {
-    //         color = BLUE;
-    //     } else if color == BLUE {
-    //         color = GREEN;
-    //     } else if color == GREEN {
-    //         color = RED;
-    //     }
-    // }
 }
 
 fn wait(millis: u64) {
     let delay_start = Instant::now();
     while delay_start.elapsed() < Duration::from_millis(millis) {}
+}
+
+fn test_runner(_test: &[&i32]) {
+    loop {}
 }

@@ -1,12 +1,13 @@
 [package]
 edition      = "2024"
-name         = "test"
+name         = "temperature_reader_relay"
 rust-version = "1.88"
 version      = "0.1.0"
 
 [[bin]]
-name = "test"
+name = "temp_reader_relay"
 path = "./src/bin/main.rs"
+test = false
 
 [dependencies]
 esp-hal = { version = "~1.0", features = ["defmt", "esp32s3", "unstable"] }
